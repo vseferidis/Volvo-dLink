@@ -2,8 +2,10 @@
 
 Write an app for a Volvo Sensus head unit on your Mac, save, and install it in the car over Wi-Fi. No GitHub round trip and no USB stick for each build. The app's log comes back to your terminal.
 
+**Tested and working in a real car with an IHU 3.2**: apps install over Wi-Fi in seconds, without a restart.
+
 > [!CAUTION]
-> **Works in one car so far**, with an IHU 3.2. The IHU 3.0 and 3.1 have not been tried. Unofficial software can permanently damage a head unit. Use it at your own risk, and only while parked. Not affiliated with Volvo.
+> Install and test only while parked. This is unofficial software and you use it at your own risk: a faulty app can upset the head unit. The IHU 3.0 and 3.1 have not been tried. Not affiliated with Volvo.
 
 ## Set up, once
 
@@ -63,9 +65,10 @@ Seen in one car with an IHU 3.2, on 30 December 2026:
 
 - Dev Link reached the Mac over the home Wi-Fi. The unit's firewall let it through.
 - The unit's app manager took new apps of 23 kB and 656 kB. Each was installed about a second after it was sent, without a restart.
+- A new build went in over an older one in three seconds.
 - **Dev Link stops answering when another app is opened.** Open it again for the next build. It connects by itself and sends the log that is missing.
 
-Not seen in a car yet: installing a new build over an older one, a phone's hotspot, and an IHU 3.0 or 3.1.
+Not seen in a car yet: a phone's hotspot, and an IHU 3.0 or 3.1.
 
 When something fails, Dev Link's screen says what, with the unit's error number. Its log is in `\HDD3\Qt\0x000000E8\data\view.log`, and is copied to a USB stick that is plugged in while it is open.
 
