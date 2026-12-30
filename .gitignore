@@ -1,0 +1,7 @@
+build/
+.secret/
+.build-number
+__pycache__/
+*.vbf
+link.conf
+.DS_Store

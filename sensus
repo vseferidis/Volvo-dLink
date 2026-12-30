@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs sensus.py with the packages it needs. uv fetches them the first time (https://docs.astral.sh/uv/).
+here=$(cd "$(dirname "$0")" && pwd)
+command -v uv >/dev/null || { echo "uv is missing: brew install uv"; exit 1; }
+with="--with ziglang==0.15.2"
+case "$1" in
+  preview) with="$with --with PySide6-Essentials" ;;
+  new|link) with="$with --with pillow" ;;
+  test) with="$with --with unicorn>=2 --with PySide6-Essentials --with pillow" ;;
+esac
+exec uv run -q --no-project --python 3.11 $with python "$here/sensus.py" "$@"
