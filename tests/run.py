@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import subprocess
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(HERE, "tools"), os.path.join(HERE, "tests")]
+sys.path[:0] = [HERE, os.path.join(HERE, "tools"), os.path.join(HERE, "tests")]
 import build  # noqa: E402
 import icons  # noqa: E402
 import link  # noqa: E402
@@ -274,6 +274,12 @@ def t_address():
     check("and is remembered", again.connects[0][0] == "192.168.1.20")
 
 
+def sensus_zip(data):
+    import io
+    import zipfile
+    return zipfile.ZipFile(io.BytesIO(data))
+
+
 def t_mac():
     """The Mac's own side"""
     bad = {"let x = 1": "let", "var f = () => 1": "arrow", "import QtQuick 2.15": "2.0", "import QtQuick.Controls 2.0": "only QtQuick"}
@@ -294,6 +300,14 @@ def t_mac():
     f = build.vbf(PKG, CONF, os.path.join(TMP, "usb"), "CA")
     out = os.path.join(TMP, "unpacked")
     subprocess.check_call([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "unpack", f, out], stdout=subprocess.DEVNULL)
+    import sensus
+    for what, path in (("a folder", PKG), ("a .vbf", f)):
+        c, data = sensus.finished(path)
+        with sensus_zip(data) as z: same = {n: z.read(n) for n in z.namelist()} == tree(PKG)
+        check("a finished package is taken from %s" % what, same and (c["ApplicationName"], int(c["PackageID"], 0), c["Version"], c["service"]) == ("Test App", 0xF9, CONF["Version"], False))
+    try: sensus.finished(os.path.join(HERE, "README.md")); ok = False
+    except build.Mistake: ok = True
+    check("anything else is refused", ok)
     got = {os.path.basename(k): v for k, v in tree(out).items()}
     check("the USB file holds the same files", all(got.get(os.path.basename(k)) == v for k, v in tree(PKG).items()))
 

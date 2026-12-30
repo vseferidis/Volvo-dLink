@@ -1,9 +1,9 @@
 # Volvo-dLink
 
-Write an app for a Volvo Sensus head unit on your Mac, save, and it installs in the car over Wi-Fi. No GitHub round trip and no USB stick for each build. The app's log comes back to your terminal.
+Write an app for a Volvo Sensus head unit on your Mac, save, and install it in the car over Wi-Fi. No GitHub round trip and no USB stick for each build. The app's log comes back to your terminal.
 
 > [!CAUTION]
-> **Not tried in a car yet.** It passes its tests against an emulated head unit only. Unofficial software can permanently damage a head unit. Use it at your own risk, and only while parked. Not affiliated with Volvo.
+> **Works in one car so far**, with an IHU 3.2. The IHU 3.0 and 3.1 have not been tried. Unofficial software can permanently damage a head unit. Use it at your own risk, and only while parked. Not affiliated with Volvo.
 
 ## Set up, once
 
@@ -28,7 +28,8 @@ You need a Mac with [uv](https://docs.astral.sh/uv/) (`brew install uv`) and App
    ```
 
 3. Open **Dev Link** in the car. If it does not find the Mac, tap **Mac's address** and type the one that `sensus dev` shows.
-4. Edit `apps/hello-volvo/qml/main.qml` and save. When the terminal says *Installed*, open the app in the car.
+4. When the terminal says *Installed*, open the app in the car.
+5. Edit `apps/hello-volvo/qml/main.qml` and save, then open **Dev Link** again: it takes the new build and sends the app's log.
 
 If macOS asks whether Python may accept incoming connections, allow it.
 
@@ -36,8 +37,9 @@ If macOS asks whether Python may accept incoming connections, allow it.
 |---|---|
 | `./sensus new "My App"` | makes a new app in `apps/my-app` |
 | `./sensus preview my-app` | shows its page in a window, no car needed; H changes between tile and full screen |
-| `./sensus dev my-app` | sends it on every save and shows its log |
+| `./sensus dev my-app` | offers it to the car on every save and shows its log |
 | `./sensus push my-app` | sends it once |
+| `./sensus send PACKAGE` | sends a finished package made elsewhere: a folder, `.zip` or `.vbf`. Its log comes back only if it is in `data\view.log` |
 | `./sensus usb my-app` | makes a file for a USB stick instead |
 | `./sensus test` | runs all tests against the emulated car |
 
@@ -55,11 +57,15 @@ If macOS asks whether Python may accept incoming connections, allow it.
 - The Dev Link `.vbf` contains the secret. **Do not publish it.** Git ignores it here.
 - Dev Link works only while it is open. It has no background program, and it refuses to replace Homebrew, itself, or an app with another name.
 
-## What only a car can show
+## What a car has shown
 
-- whether the unit's firewall lets Dev Link reach a computer in the Wi-Fi
-- whether the unit's app manager takes a package from Dev Link the way it does from Homebrew
-- whether Dev Link goes on running behind another app. If not, open it again: it connects by itself and sends the missing log
+Seen in one car with an IHU 3.2, on 30 December 2026:
+
+- Dev Link reached the Mac over the home Wi-Fi. The unit's firewall let it through.
+- The unit's app manager took new apps of 23 kB and 656 kB. Each was installed about a second after it was sent, without a restart.
+- **Dev Link stops answering when another app is opened.** Open it again for the next build. It connects by itself and sends the log that is missing.
+
+Not seen in a car yet: installing a new build over an older one, a phone's hotspot, and an IHU 3.0 or 3.1.
 
 When something fails, Dev Link's screen says what, with the unit's error number. Its log is in `\HDD3\Qt\0x000000E8\data\view.log`, and is copied to a USB stick that is plugged in while it is open.
 

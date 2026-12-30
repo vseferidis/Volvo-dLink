@@ -6,6 +6,7 @@
   ./sensus preview APP     its page in a window, no car needed. H: tile or full screen. It loads again when you save
   ./sensus dev APP         sends it to the car, again each time you save, and shows its log. Ctrl-C ends it
   ./sensus push APP        sends it once
+  ./sensus send PACKAGE    sends a finished package made elsewhere (a folder, .zip or .vbf) and shows its log
   ./sensus usb APP         a file for a USB stick instead
   ./sensus test            tests everything here against a made-up car
 
@@ -84,7 +85,47 @@ def stamp(app):
     return sorted((f, os.stat(f).st_mtime_ns) for f in files)
 
 
-def cmd_dev(app, once=False):
+def finished(path):
+    """(settings, zip) of a package that is not built here"""
+    import io
+    import subprocess
+    import tempfile
+    import zipfile
+    if not os.path.exists(path):
+        raise build.Mistake("there is no %s" % path)
+    with tempfile.TemporaryDirectory() as tmp:
+        if path.lower().endswith(".vbf"):
+            p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "deploy-vbf.py"), "unpack", path, tmp], capture_output=True, text=True)
+            found = glob.glob(os.path.join(tmp, "**", "ManifestFile.ini"), recursive=True)
+            if p.returncode or len(found) != 1:
+                raise build.Mistake("%s holds no app, or is damaged" % path)
+            path = os.path.dirname(found[0])
+        if os.path.isdir(path):
+            data = build.zipped(path)
+        else:
+            data = open(path, "rb").read()
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if z.testzip():
+                raise build.Mistake("the package is damaged")
+            names = z.namelist()
+            text = z.read("ManifestFile.ini").decode("utf-16")
+    except (zipfile.BadZipFile, KeyError, UnicodeError):
+        raise build.Mistake("that is no package: a ManifestFile.ini has to be at its top")
+    c = {}
+    for k in ("PackageID", "ApplicationName", "ApplicationVersion", "ViewProcessName"):
+        m = re.search(r'^%s\s*=\s*"?([^"\r\n]*?)"?\s*$' % k, text, re.M)
+        if not m:
+            raise build.Mistake("its ManifestFile.ini lacks %s" % k)
+        c[k] = m[1]
+    if c["ViewProcessName"] not in names or any(n.startswith(("/", "\\")) or ".." in re.split(r"[/\\]", n) or ":" in n for n in names):
+        raise build.Mistake("the package lacks its program, or has a file with an unsafe name")
+    c["Version"] = c["ApplicationVersion"]
+    c["service"] = re.search(r'^ServiceProcessName\d', text, re.M) is not None
+    return c, data
+
+
+def cmd_dev(app, once=False, ready=None):
     names, open_lines = {0xE8: "Dev Link"}, {}
 
     def log(pid, again, text):
@@ -101,7 +142,7 @@ def cmd_dev(app, once=False):
                 if not ln.startswith("====") or again:
                     print("          %s | %s" % (who, ("ERROR " if m and int(m[1]) else "") + m[2] if m else ln if not ln.startswith("====") else "--- started ---"), flush=True)
 
-    c = build.conf(app)
+    c = ready[0] if ready else build.conf(app)
     if int(c["PackageID"], 0) == 0xE8:
         raise build.Mistake("Dev Link cannot replace itself. Use ./sensus link and a USB stick")
     names["mine"] = int(c["PackageID"], 0)
@@ -117,6 +158,11 @@ def cmd_dev(app, once=False):
         say("Built %s, build %s" % (c["ApplicationName"], c["Version"]) + ("" if l.wire else ". Waiting for the car: open Dev Link in it"))
 
     print("This Mac: %s (type the first one in Dev Link if it does not find it)" % (", ".join(link.home_addresses()) or "in no network"))
+    if ready:
+        l.give(names["mine"], int(c["Version"]), c["ApplicationName"], ready[1])
+        say("Ready: %s, build %s%s. Open Dev Link in the car" % (c["ApplicationName"], c["Version"], " (it has a program that starts with the car)" if c["service"] else ""))
+        while True:                               # its log, until Ctrl-C
+            time.sleep(1)
     if once:
         make()
         l.done.wait()
@@ -152,6 +198,7 @@ def main():
         elif len(a) == 2 and a[0] == "new": cmd_new(a[1])
         elif len(a) == 2 and a[0] == "dev": cmd_dev(folder(a[1]))
         elif len(a) == 2 and a[0] == "push": cmd_dev(folder(a[1]), once=True)
+        elif len(a) == 2 and a[0] == "send": cmd_dev(None, ready=finished(a[1]))
         elif len(a) == 2 and a[0] == "usb": cmd_usb(folder(a[1]))
         elif len(a) == 2 and a[0] == "preview":
             import preview
